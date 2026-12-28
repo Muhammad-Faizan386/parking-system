@@ -35,6 +35,35 @@ const formatPlate = (raw) => {
   return letters
 }
 
+const isToday = (d) => {
+  const a = new Date(d)
+  const b = new Date()
+  return (
+    a.getDate() === b.getDate() &&
+    a.getMonth() === b.getMonth() &&
+    a.getFullYear() === b.getFullYear()
+  )
+}
+
+const parkedFor = (parkedAt, now) => {
+  const totalSeconds = Math.max(0, Math.floor((now - new Date(parkedAt)) / 1000))
+  const h = Math.floor(totalSeconds / 3600)
+  const m = Math.floor((totalSeconds % 3600) / 60)
+  const s = totalSeconds % 60
+  return `${h}h ${m}m ${s}s`
+}
+
+const COLORS = {
+  bg: '#0f172a',
+  card: '#1e293b',
+  border: '#334155',
+  text: '#e2e8f0',
+  muted: '#94a3b8',
+  green: '#16a34a',
+  red: '#dc2626',
+  accent: '#38bdf8',
+}
+
 const BoxLabel = ({ text }) => (
   <span
     style={{
@@ -52,6 +81,35 @@ const BoxLabel = ({ text }) => (
   </span>
 )
 
+const StatCard = ({ label, value, color }) => (
+  <div
+    style={{
+      flex: 1,
+      background: COLORS.card,
+      border: `1px solid ${COLORS.border}`,
+      borderRadius: 12,
+      padding: 20,
+      textAlign: 'center',
+    }}
+  >
+    <div style={{ color: COLORS.muted, fontSize: 14, marginBottom: 6 }}>
+      {label}
+    </div>
+    <div style={{ fontSize: 36, fontWeight: 'bold', color }}>{value}</div>
+  </div>
+)
+
+const buttonStyle = {
+  padding: '10px 20px',
+  fontSize: 16,
+  borderRadius: 8,
+  border: 'none',
+  background: COLORS.accent,
+  color: '#0f172a',
+  fontWeight: 'bold',
+  cursor: 'pointer',
+}
+
 function App() {
   const [slots, setSlots] = useState([])
   const [logs, setLogs] = useState([])
@@ -59,6 +117,7 @@ function App() {
   const [message, setMessage] = useState(null)
   const [plateSlot, setPlateSlot] = useState(null)
   const [plateInput, setPlateInput] = useState('')
+  const [now, setNow] = useState(new Date())
 
   const loadSlots = () => {
     fetch(API)
@@ -75,6 +134,8 @@ function App() {
   useEffect(() => {
     loadSlots()
     loadLogs()
+    const timer = setInterval(() => setNow(new Date()), 1000)
+    return () => clearInterval(timer)
   }, [])
 
   const addSlot = () => {
@@ -145,116 +206,200 @@ function App() {
     })
   }
 
+  const occupiedCount = slots.filter((s) => s.isOccupied).length
+  const vacantCount = slots.length - occupiedCount
+  const todayEarnings = logs
+    .filter((l) => isToday(l.departureTime))
+    .reduce((sum, l) => sum + l.fee, 0)
+
   return (
-    <div style={{ padding: 30, display: 'flex', gap: 40 }}>
-      <div style={{ flex: 1, textAlign: 'center' }}>
-        <h1>Parking Slots</h1>
-
-        <div style={{ marginBottom: 20 }}>
-          <button
-            onClick={addSlot}
-            style={{ padding: '10px 20px', fontSize: 16, marginRight: 30 }}
-          >
-            Add slot
-          </button>
-          <input
-            value={removeInput}
-            onChange={(e) => setRemoveInput(e.target.value)}
-            placeholder="Slot numbers, e.g. 10, 11, 16"
-            style={{ padding: 10, fontSize: 16, width: 250 }}
-          />
-          <button
-            onClick={removeSlots}
-            style={{ padding: '10px 20px', fontSize: 16, marginLeft: 10 }}
-          >
-            Remove
-          </button>
-        </div>
-
-        {message && (
-          <div
-            style={{
-              background: '#fff3cd',
-              color: '#000',
-              padding: 15,
-              borderRadius: 10,
-              marginBottom: 20,
-              fontSize: 18,
-            }}
-          >
-            <BoxLabel text={message.plateNumber} />{' '}
-            <BoxLabel text={`$${message.fee.toFixed(2)}`} />
-            <div style={{ marginTop: 8 }}>
-              Arrived: {formatTime(message.arrivalTime)}
-              <br />
-              Left: {formatTime(message.departureTime)}
-              <br />
-              Time: {Math.floor(message.totalMinutes / 60)}h{' '}
-              {message.totalMinutes % 60}m | Hours charged:{' '}
-              {message.hoursCharged}
-            </div>
+    <div
+      style={{
+        minHeight: '100vh',
+        background: COLORS.bg,
+        color: COLORS.text,
+        padding: 30,
+        fontFamily: 'system-ui, sans-serif',
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginBottom: 25,
+        }}
+      >
+        <h1 style={{ margin: 0, color: COLORS.accent }}>Smart Parking System</h1>
+        <div style={{ textAlign: 'right', color: COLORS.muted }}>
+          <div style={{ fontSize: 24, color: COLORS.text, fontWeight: 'bold' }}>
+            {now.toLocaleTimeString('en-US', {
+              hour: 'numeric',
+              minute: '2-digit',
+              second: '2-digit',
+              hour12: true,
+            })}
           </div>
-        )}
-
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(4, 110px)',
-            gap: 15,
-            justifyContent: 'center',
-          }}
-        >
-          {slots.map((slot) => (
-            <div
-              key={slot._id}
-              onClick={() => handleSlotClick(slot)}
-              style={{
-                width: 110,
-                height: 110,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'white',
-                borderRadius: 10,
-                cursor: 'pointer',
-                background: slot.isOccupied ? 'red' : 'green',
-              }}
-            >
-              <div style={{ fontSize: 28, fontWeight: 'bold' }}>{slot.number}</div>
-              {slot.isOccupied && (
-                <div style={{ fontSize: 14 }}>{slot.plateNumber}</div>
-              )}
-            </div>
-          ))}
+          <div>
+            {MONTHS[now.getMonth()]} {now.getDate()}, {now.getFullYear()}
+          </div>
         </div>
       </div>
 
-      <div style={{ width: 400 }}>
-        <h2>Payment Log</h2>
-        {logs.length === 0 && <p>No departures yet.</p>}
-        {logs.map((log) => (
+      <div style={{ display: 'flex', gap: 20, marginBottom: 30 }}>
+        <StatCard label="Total slots" value={slots.length} color={COLORS.text} />
+        <StatCard label="Occupied" value={occupiedCount} color={COLORS.red} />
+        <StatCard label="Vacant" value={vacantCount} color={COLORS.green} />
+        <StatCard
+          label="Today's earnings"
+          value={`$${todayEarnings.toFixed(2)}`}
+          color={COLORS.accent}
+        />
+      </div>
+
+      <div style={{ display: 'flex', gap: 40 }}>
+        <div style={{ flex: 1, textAlign: 'center' }}>
+          <div style={{ marginBottom: 20 }}>
+            <button
+              onClick={addSlot}
+              style={{ ...buttonStyle, marginRight: 30 }}
+            >
+              Add slot
+            </button>
+            <input
+              value={removeInput}
+              onChange={(e) => setRemoveInput(e.target.value)}
+              placeholder="Slot numbers, e.g. 10, 11, 16"
+              style={{
+                padding: 10,
+                fontSize: 16,
+                width: 250,
+                borderRadius: 8,
+                border: `1px solid ${COLORS.border}`,
+                background: COLORS.card,
+                color: COLORS.text,
+              }}
+            />
+            <button
+              onClick={removeSlots}
+              style={{ ...buttonStyle, marginLeft: 10 }}
+            >
+              Remove
+            </button>
+          </div>
+
+          {message && (
+            <div
+              style={{
+                background: '#fff3cd',
+                color: '#000',
+                padding: 15,
+                borderRadius: 10,
+                marginBottom: 20,
+                fontSize: 18,
+              }}
+            >
+              <BoxLabel text={message.plateNumber} />{' '}
+              <BoxLabel text={`$${message.fee.toFixed(2)}`} />
+              <div style={{ marginTop: 8 }}>
+                Arrived: {formatTime(message.arrivalTime)}
+                <br />
+                Left: {formatTime(message.departureTime)}
+                <br />
+                Time: {Math.floor(message.totalMinutes / 60)}h{' '}
+                {message.totalMinutes % 60}m | Hours charged:{' '}
+                {message.hoursCharged}
+              </div>
+            </div>
+          )}
+
           <div
-            key={log._id}
             style={{
-              border: '1px solid #888',
-              borderRadius: 8,
-              padding: 10,
-              marginBottom: 10,
-              fontSize: 14,
+              display: 'grid',
+              gridTemplateColumns: 'repeat(4, 1fr)',
+              gap: 20,
             }}
           >
-            <BoxLabel text={log.plateNumber} />{' '}
-            <BoxLabel text={`$${log.fee.toFixed(2)}`} /> (slot {log.slotNumber})
-            <br />
-            In: {formatTime(log.arrivalTime)}
-            <br />
-            Out: {formatTime(log.departureTime)}
-            <br />
-            {Math.floor(log.totalMinutes / 60)}h {log.totalMinutes % 60}m,{' '}
-            {log.hoursCharged} hr charged
+            {slots.map((slot) => {
+              const color = slot.isOccupied ? COLORS.red : COLORS.green
+              return (
+                <div
+                  key={slot._id}
+                  onClick={() => handleSlotClick(slot)}
+                  style={{
+                    minHeight: 150,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    color: 'white',
+                    borderRadius: 16,
+                    cursor: 'pointer',
+                    background: color,
+                    boxShadow: `0 0 20px ${color}88`,
+                  }}
+                >
+                  <div style={{ fontSize: 14, opacity: 0.85 }}>SLOT</div>
+                  <div style={{ fontSize: 40, fontWeight: 'bold', lineHeight: 1 }}>
+                    {slot.number}
+                  </div>
+                  {slot.isOccupied ? (
+                    <>
+                      <div
+                        style={{
+                          background: 'white',
+                          color: 'black',
+                          fontWeight: 'bold',
+                          fontSize: 16,
+                          padding: '2px 10px',
+                          borderRadius: 6,
+                        }}
+                      >
+                        {slot.plateNumber}
+                      </div>
+                      <div style={{ fontSize: 15 }}>
+                        {parkedFor(slot.parkedAt, now)}
+                      </div>
+                    </>
+                  ) : (
+                    <div style={{ fontSize: 15 }}>Vacant</div>
+                  )}
+                </div>
+              )
+            })}
           </div>
-        ))}
+        </div>
+
+        <div style={{ width: 400 }}>
+          <h2 style={{ marginTop: 0 }}>Payment Log</h2>
+          {logs.length === 0 && (
+            <p style={{ color: COLORS.muted }}>No departures yet.</p>
+          )}
+          {logs.map((log) => (
+            <div
+              key={log._id}
+              style={{
+                background: COLORS.card,
+                border: `1px solid ${COLORS.border}`,
+                borderRadius: 10,
+                padding: 12,
+                marginBottom: 10,
+                fontSize: 14,
+              }}
+            >
+              <BoxLabel text={log.plateNumber} />{' '}
+              <BoxLabel text={`$${log.fee.toFixed(2)}`} /> (slot {log.slotNumber})
+              <br />
+              In: {formatTime(log.arrivalTime)}
+              <br />
+              Out: {formatTime(log.departureTime)}
+              <br />
+              {Math.floor(log.totalMinutes / 60)}h {log.totalMinutes % 60}m,{' '}
+              {log.hoursCharged} hr charged
+            </div>
+          ))}
+        </div>
       </div>
 
       {plateSlot && (
@@ -265,7 +410,7 @@ function App() {
             left: 0,
             width: '100%',
             height: '100%',
-            background: 'rgba(0,0,0,0.6)',
+            background: 'rgba(0,0,0,0.7)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
