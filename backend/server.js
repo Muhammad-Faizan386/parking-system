@@ -3,6 +3,8 @@ const express = require("express");
 const cors = require("cors");
 const mongoose = require("mongoose");
 const Slot = require("./models/Slot");
+const Log = require("./models/Log");
+const RATE_PER_HOUR = 0.5;
 
 const app = express();
 app.use(cors());
@@ -51,6 +53,65 @@ app.post("/api/slots/remove", async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
+});
+
+app.patch("/api/slots/:id/park", async (req, res) => {
+  try {
+    const slot = await Slot.findById(req.params.id);
+    if (!slot) return res.status(404).json({ error: "Slot not found" });
+    if (slot.isOccupied) {
+      return res.status(400).json({ error: "Slot already occupied" });
+    }
+
+    slot.isOccupied = true;
+    slot.plateNumber = req.body.plateNumber;
+    slot.parkedAt = new Date();
+    await slot.save();
+    res.json(slot);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.patch("/api/slots/:id/leave", async (req, res) => {
+  try {
+    const slot = await Slot.findById(req.params.id);
+    if (!slot) return res.status(404).json({ error: "Slot not found" });
+    if (!slot.isOccupied) {
+      return res.status(400).json({ error: "Slot is already vacant" });
+    }
+
+    const departure = new Date();
+    const totalMinutes = Math.floor((departure - slot.parkedAt) / 60000);
+
+    let hoursCharged = Math.floor(totalMinutes / 60);
+    if (totalMinutes % 60 > 10 || hoursCharged === 0) hoursCharged += 1;
+    const fee = hoursCharged * RATE_PER_HOUR;
+
+    const log = await Log.create({
+      plateNumber: slot.plateNumber,
+      slotNumber: slot.number,
+      arrivalTime: slot.parkedAt,
+      departureTime: departure,
+      totalMinutes,
+      hoursCharged,
+      fee,
+    });
+
+    slot.isOccupied = false;
+    slot.plateNumber = null;
+    slot.parkedAt = null;
+    await slot.save();
+
+    res.json(log);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get("/api/logs", async (req, res) => {
+  const logs = await Log.find().sort({ departureTime: -1 });
+  res.json(logs);
 });
 
 const PORT = 5001;
