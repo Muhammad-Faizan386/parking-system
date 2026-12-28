@@ -27,6 +27,32 @@ app.post("/api/slots", async (req, res) => {
   res.status(201).json(slot);
 });
 
+app.patch("/api/slots/:id/toggle", async (req, res) => {
+  try {
+    const slot = await Slot.findById(req.params.id);
+    if (!slot) return res.status(404).json({ error: "Slot not found" });
+
+    slot.isOccupied = !slot.isOccupied;
+    slot.parkedAt = slot.isOccupied ? new Date() : null;
+    if (!slot.isOccupied) slot.plateNumber = null;
+
+    await slot.save();
+    res.json(slot);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post("/api/slots/remove", async (req, res) => {
+  try {
+    const { numbers } = req.body;
+    const result = await Slot.deleteMany({ number: { $in: numbers } });
+    res.json({ deleted: result.deletedCount });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 const PORT = 5001;
 app.listen(PORT, () => {
   console.log("Server running on port " + PORT);
