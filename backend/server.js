@@ -4,7 +4,9 @@ const cors = require("cors");
 const mongoose = require("mongoose");
 const Slot = require("./models/Slot");
 const Log = require("./models/Log");
+
 const RATE_PER_HOUR = 0.5;
+const TIMEZONE = "Asia/Karachi";
 
 const app = express();
 app.use(cors());
@@ -112,6 +114,32 @@ app.patch("/api/slots/:id/leave", async (req, res) => {
 app.get("/api/logs", async (req, res) => {
   const logs = await Log.find().sort({ departureTime: -1 });
   res.json(logs);
+});
+
+app.get("/api/summary/:period", async (req, res) => {
+  try {
+    const formats = { day: "%Y-%m-%d", month: "%Y-%m", year: "%Y" };
+    const format = formats[req.params.period];
+    if (!format) return res.status(400).json({ error: "Use day, month or year" });
+
+    const summary = await Log.aggregate([
+      {
+        $group: {
+          _id: {
+            $dateToString: { format, date: "$departureTime", timezone: TIMEZONE },
+          },
+          totalFees: { $sum: "$fee" },
+          cars: { $sum: 1 },
+          totalMinutes: { $sum: "$totalMinutes" },
+        },
+      },
+      { $sort: { _id: -1 } },
+    ]);
+
+    res.json(summary);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 const PORT = 5001;

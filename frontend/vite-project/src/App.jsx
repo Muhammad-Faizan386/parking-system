@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react'
+import { Routes, Route, Link } from 'react-router-dom'
+import Summary from './Summary.jsx'
 
 const API = 'http://localhost:5001/api/slots'
 const LOGS_API = 'http://localhost:5001/api/logs'
@@ -110,7 +112,7 @@ const buttonStyle = {
   cursor: 'pointer',
 }
 
-function App() {
+function Dashboard() {
   const [slots, setSlots] = useState([])
   const [logs, setLogs] = useState([])
   const [removeInput, setRemoveInput] = useState('')
@@ -231,17 +233,25 @@ function App() {
         }}
       >
         <h1 style={{ margin: 0, color: COLORS.accent }}>Smart Parking System</h1>
-        <div style={{ textAlign: 'right', color: COLORS.muted }}>
-          <div style={{ fontSize: 24, color: COLORS.text, fontWeight: 'bold' }}>
-            {now.toLocaleTimeString('en-US', {
-              hour: 'numeric',
-              minute: '2-digit',
-              second: '2-digit',
-              hour12: true,
-            })}
-          </div>
-          <div>
-            {MONTHS[now.getMonth()]} {now.getDate()}, {now.getFullYear()}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 30 }}>
+          <Link
+            to="/summary"
+            style={{ ...buttonStyle, textDecoration: 'none' }}
+          >
+            Earnings summary
+          </Link>
+          <div style={{ textAlign: 'right', color: COLORS.muted }}>
+            <div style={{ fontSize: 24, color: COLORS.text, fontWeight: 'bold' }}>
+              {now.toLocaleTimeString('en-US', {
+                hour: 'numeric',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: true,
+              })}
+            </div>
+            <div>
+              {MONTHS[now.getMonth()]} {now.getDate()}, {now.getFullYear()}
+            </div>
           </div>
         </div>
       </div>
@@ -463,6 +473,15 @@ function App() {
         </div>
       )}
     </div>
+  )
+}
+
+function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<Dashboard />} />
+      <Route path="/summary" element={<Summary />} />
+    </Routes>
   )
 }
 
