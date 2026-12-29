@@ -57,12 +57,28 @@ app.post("/api/slots/remove", async (req, res) => {
   }
 });
 
+app.post("/api/slots/closed", async (req, res) => {
+  try {
+    const { numbers, closed } = req.body;
+    const result = await Slot.updateMany(
+      { number: { $in: numbers }, isOccupied: false },
+      { isClosed: closed }
+    );
+    res.json({ updated: result.modifiedCount });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.patch("/api/slots/:id/park", async (req, res) => {
   try {
     const slot = await Slot.findById(req.params.id);
     if (!slot) return res.status(404).json({ error: "Slot not found" });
     if (slot.isOccupied) {
       return res.status(400).json({ error: "Slot already occupied" });
+    }
+    if (slot.isClosed) {
+      return res.status(400).json({ error: "Slot is closed" });
     }
 
     slot.isOccupied = true;

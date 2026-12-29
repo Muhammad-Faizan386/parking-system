@@ -55,6 +55,12 @@ const parkedFor = (parkedAt, now) => {
   return `${h}h ${m}m ${s}s`
 }
 
+const parseNumbers = (text) =>
+  text
+    .split(/[\s,]+/)
+    .map((n) => parseInt(n, 10))
+    .filter((n) => !isNaN(n))
+
 const COLORS = {
   bg: '#0f172a',
   card: '#1e293b',
@@ -63,6 +69,7 @@ const COLORS = {
   muted: '#94a3b8',
   green: '#16a34a',
   red: '#dc2626',
+  gray: '#475569',
   accent: '#38bdf8',
 }
 
@@ -112,10 +119,20 @@ const buttonStyle = {
   cursor: 'pointer',
 }
 
+const inputStyle = {
+  padding: 10,
+  fontSize: 16,
+  width: 250,
+  borderRadius: 8,
+  border: `1px solid ${COLORS.border}`,
+  background: COLORS.card,
+  color: COLORS.text,
+}
+
 function Dashboard() {
   const [slots, setSlots] = useState([])
   const [logs, setLogs] = useState([])
-  const [removeInput, setRemoveInput] = useState('')
+  const [closeInput, setCloseInput] = useState('')
   const [message, setMessage] = useState(null)
   const [plateSlot, setPlateSlot] = useState(null)
   const [plateInput, setPlateInput] = useState('')
@@ -150,6 +167,7 @@ function Dashboard() {
   }
 
   const handleSlotClick = (slot) => {
+    if (slot.isClosed) return
     if (!slot.isOccupied) {
       setPlateInput('')
       setPlateSlot(slot)
@@ -190,26 +208,23 @@ function Dashboard() {
     })
   }
 
-  const removeSlots = () => {
-    const numbers = removeInput
-      .split(/[\s,]+/)
-      .map((n) => parseInt(n, 10))
-      .filter((n) => !isNaN(n))
-
+  const setClosed = (closed) => {
+    const numbers = parseNumbers(closeInput)
     if (numbers.length === 0) return
 
-    fetch(`${API}/remove`, {
+    fetch(`${API}/closed`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ numbers }),
+      body: JSON.stringify({ numbers, closed }),
     }).then(() => {
-      setRemoveInput('')
+      setCloseInput('')
       loadSlots()
     })
   }
 
+  const closedCount = slots.filter((s) => s.isClosed).length
   const occupiedCount = slots.filter((s) => s.isOccupied).length
-  const vacantCount = slots.length - occupiedCount
+  const vacantCount = slots.length - occupiedCount - closedCount
   const todayEarnings = logs
     .filter((l) => isToday(l.departureTime))
     .reduce((sum, l) => sum + l.fee, 0)
@@ -260,6 +275,7 @@ function Dashboard() {
         <StatCard label="Total slots" value={slots.length} color={COLORS.text} />
         <StatCard label="Occupied" value={occupiedCount} color={COLORS.red} />
         <StatCard label="Vacant" value={vacantCount} color={COLORS.green} />
+        <StatCard label="Closed" value={closedCount} color={COLORS.muted} />
         <StatCard
           label="Today's earnings"
           value={`$${todayEarnings.toFixed(2)}`}
@@ -277,24 +293,22 @@ function Dashboard() {
               Add slot
             </button>
             <input
-              value={removeInput}
-              onChange={(e) => setRemoveInput(e.target.value)}
-              placeholder="Slot numbers, e.g. 10, 11, 16"
-              style={{
-                padding: 10,
-                fontSize: 16,
-                width: 250,
-                borderRadius: 8,
-                border: `1px solid ${COLORS.border}`,
-                background: COLORS.card,
-                color: COLORS.text,
-              }}
+              value={closeInput}
+              onChange={(e) => setCloseInput(e.target.value)}
+              placeholder="Close or reopen slots, e.g. 3, 5"
+              style={inputStyle}
             />
             <button
-              onClick={removeSlots}
+              onClick={() => setClosed(true)}
               style={{ ...buttonStyle, marginLeft: 10 }}
             >
-              Remove
+              Close
+            </button>
+            <button
+              onClick={() => setClosed(false)}
+              style={{ ...buttonStyle, marginLeft: 10 }}
+            >
+              Reopen
             </button>
           </div>
 
@@ -331,7 +345,11 @@ function Dashboard() {
             }}
           >
             {slots.map((slot) => {
-              const color = slot.isOccupied ? COLORS.red : COLORS.green
+              const color = slot.isClosed
+                ? COLORS.gray
+                : slot.isOccupied
+                ? COLORS.red
+                : COLORS.green
               return (
                 <div
                   key={slot._id}
@@ -345,16 +363,21 @@ function Dashboard() {
                     gap: 8,
                     color: 'white',
                     borderRadius: 16,
-                    cursor: 'pointer',
+                    cursor: slot.isClosed ? 'not-allowed' : 'pointer',
                     background: color,
-                    boxShadow: `0 0 20px ${color}88`,
+                    opacity: slot.isClosed ? 0.6 : 1,
+                    boxShadow: slot.isClosed ? 'none' : `0 0 20px ${color}88`,
                   }}
                 >
                   <div style={{ fontSize: 14, opacity: 0.85 }}>SLOT</div>
                   <div style={{ fontSize: 40, fontWeight: 'bold', lineHeight: 1 }}>
                     {slot.number}
                   </div>
-                  {slot.isOccupied ? (
+                  {slot.isClosed ? (
+                    <div style={{ fontSize: 15, fontWeight: 'bold' }}>
+                      CLOSED
+                    </div>
+                  ) : slot.isOccupied ? (
                     <>
                       <div
                         style={{
